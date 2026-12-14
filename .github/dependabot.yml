@@ -5,7 +5,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # Match the Host's React 18 runtime until a coordinated upgrade.
+    # Match the Host's React 19 runtime until a coordinated upgrade.
     ignore:
       - dependency-name: react
         update-types: [version-update:semver-major]

@@ -269,6 +269,7 @@ describe('Workflow agent management tools', () => {
           try {
             await root.plugin({ apply(ctx) { ctx.provide('systemPrompt', { tools: () => () => {} }); } });
             await root.plugin(ToolsService);
+            await root.plugin(await load('@deepseek-ai/dsh-tool-registry-native'));
             const executorKey = {};
             let executor;
             await root.plugin({ inject: ['tools'], apply(ctx) {
@@ -280,7 +281,7 @@ describe('Workflow agent management tools', () => {
             for (const name of names) {
               assert.equal(root.tools.get(name).name, name);
               assert.equal(root.tools.get(name, executorKey), undefined);
-              assert.equal(root.tools.executable(name, executorKey), undefined);
+              assert.equal(root.tools.getAll(executorKey).some(tool => tool.name === name), false);
             }
             await executor.dispose();
             for (const name of ['workflow_approve', 'workflow_publish', 'workflow_rpc']) assert.equal(root.tools.get(name), undefined);

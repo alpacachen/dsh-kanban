@@ -1,7 +1,9 @@
 import { createElement as h, createContext, useContext, Fragment, useEffect, useState, type ReactNode } from "react"
 import type { Context } from "@deepseek-ai/cordis"
 import type { PropsRuntime, PropsRenderSlots, PropsRenderFactories } from "@deepseek-ai/dsh-client-ui-slots"
-import type { ModelCatalog } from "@deepseek-ai/dsh-api-session-controller/types"
+import type {} from "@deepseek-ai/dsh-api-remotes/client"
+import type {} from "@deepseek-ai/dsh-api-workspace-files/remote"
+import type {} from "@deepseek-ai/dsh-client-ui-responsive/client"
 import type { ISessions, SessionReference } from "@deepseek-ai/dsh-api-session-controller/client"
 import { PanelsTopLeft } from "lucide-react"
 import type {} from "@deepseek-ai/dsh-client-ui-sidebar/client"
@@ -57,7 +59,7 @@ function ExecutionView({ renderSlot }: ConversationViewsProps) {
 
 export const KanbanPlugin = {
   name: "dsh-kanban",
-  inject: ["slots", "locale", "layout", "sessions", "uiWorkspace", "conversation", "uiConversation", "remote.session"],
+  inject: ["slots", "locale", "layout", "sessions", "uiWorkspace", "conversation", "uiConversation", "uiResponsive", "remote", "remote.models", "remote.desktopFiles"],
   apply(ctx: Context) {
     installLocale(ctx)
     const slots = ctx.get("slots")
@@ -82,9 +84,7 @@ export const KanbanPlugin = {
     const uiWorkspace = ctx.uiWorkspace
     const sessions = ctx.sessions
     const layout = ctx.layout
-    const workflowApi = Object.assign(createWorkflowApi(), createWorkflowFileActions(
-      ctx.get("remote.session") as Parameters<typeof createWorkflowFileActions>[0],
-    ))
+    const workflowApi = Object.assign(createWorkflowApi(), createWorkflowFileActions(ctx.remote.desktopFiles))
     const lifetime = new AbortController()
     // These draft lifecycle methods are available in the installed DSH; guard them at use time.
     const attachmentDrafts = ctx.get("conversation") as AttachmentDrafts | undefined
@@ -105,9 +105,7 @@ export const KanbanPlugin = {
         (props: PropsRuntime<"main"> & PropsRenderSlots<"kanban.execution">) => h(KanbanPanel, {
           ...props, onCreateConversation, workflowApi,
           loadModels: async () => {
-            // The installed Host exposes the same catalog used by its session model selector.
-            const remote = ctx.get("remote.session") as { modelCatalog(): Promise<{ ok: true; value: ModelCatalog } | { ok: false }> }
-            const response = await remote.modelCatalog()
+            const response = await ctx.remote.models.catalog()
             if (!response.ok) throw new Error(t("wfModelCatalogFailed"))
             return response.value
           },
@@ -118,7 +116,10 @@ export const KanbanPlugin = {
     )
     slots.inject("kanban.execution", () => slots.register(
       { name: "kanban.execution" },
-      (props: PropsRuntime<"kanban.execution"> & PropsRenderFactories) => props.renderFactorySlot("conversation.content", { variant: "embedded", phase: "active", hero: false }, { slots: { views: ExecutionView } }),
+      (props: PropsRuntime<"kanban.execution"> & PropsRenderFactories) => props.renderFactorySlot("conversation.content", {
+        variant: "embedded", phase: "active", hero: false,
+        onWorkspaceSelected: (workspaceId, adopt) => uiWorkspace.openWorkspace(workspaceId, adopt),
+      }, { slots: { views: ExecutionView } }),
     ))
     slots.inject("sidebar.panellist", () => slots.register(
       { name: "sidebar.panellist", id: "kanban", order: 30, label: () => t("boardTab") },

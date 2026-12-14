@@ -38,8 +38,8 @@ function boot(dir = mkdtempSync(join(tmpdir(), "dsh-kanban-test-")), options = {
     },
     async readText(target) {
       if (!existsSync(target)) {
-        const error = new Error("ENOENT")
-        error.code = "ENOENT"
+        const error = new Error("cannot read board: not found")
+        error.code = "FS_NOT_FOUND"
         throw error
       }
       return readFileSync(target, "utf8")
@@ -92,6 +92,19 @@ const tool = (registered, name) => {
 }
 
 describe("host board seam", () => {
+  it("treats DSH FS_NOT_FOUND as an empty workspace during startup and first read", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const host = boot()
+    try {
+      const result = await tool(host.registered, "kanban_get").execute({}, host.exec)
+      expect(result).toMatchObject({ ok: true, warnings: [], board: { cards: [] } })
+      expect(log.mock.calls.flat().join(" ")).not.toMatch(/check failed|Failed to read board/)
+    } finally {
+      log.mockRestore()
+      await host.dispose()
+    }
+  })
+
   it("migrates legacy data through the public parser contract", () => {
     const parsed = parseBoardText(JSON.stringify({
       columns: [{ id: "c1", title: "Todo" }],

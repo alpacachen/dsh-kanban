@@ -5,10 +5,10 @@
  * DSH_TEST_COOKIE optionally supplies the current GUI cookie as name=value in env.
  */
 import assert from 'node:assert/strict'
+import { loadKanbanFixture } from './kanban-browser-fixture.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const base = process.env.DSH_TEST_URL ?? 'http://127.0.0.1:3080'
@@ -77,56 +77,16 @@ try {
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.addInitScript(() => {
-    let loader
-    Object.defineProperty(window, '__ModuleLoader__', {
-      configurable: true,
-      get: () => loader,
-      set(value) {
-        loader = value
-        const create = value.create
-        value.create = function (options) {
-          window.__kanbanTestModules = create.call(this, options)
-          window.__kanbanTestSeeds = options.staticModules
-          throw new Error('KANBAN_TEST_BOOT_STOP')
-        }
-      },
-    })
-  })
-  const response = await page.goto(base)
-  if ([401, 403].includes(response?.status()) || /authentication required/i.test(await page.locator('body').innerText())) {
-    throw new Error('Authentication required. Supply the current GUI cookie via DSH_TEST_COOKIE; no bypass is attempted.')
-  }
-  await page.waitForFunction(() => window.__kanbanTestModules)
-  await page.evaluate(async () => {
-    for (const id of ['@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-sidebar']) await window.__kanbanTestModules.import(id)
-  })
-  const themePath = await page.evaluate(() => window.__kanbanTestModules.manifest.modules.find((row) => row.id === '@deepseek-ai/dsh-client-ui-theme').initialUrl)
-  const themeUrl = new URL(themePath, base)
-  assert.equal(themeUrl.origin, new URL(base).origin)
-  assert.ok(!themeUrl.pathname.startsWith('/api/'), 'Theme must be a static resource, not a real API')
-  const themeResponse = await page.request.get(themeUrl.href)
-  assert.equal(themeResponse.ok(), true, 'Host theme resource must be available')
-  const themeSource = await themeResponse.text()
-  const sheets = [...themeSource.matchAll(/var (\w+_css_default) = ("(?:[^"\\]|\\.)*");/g)].map((match) => JSON.parse(match[2]))
-  assert.ok(sheets.length >= 6, 'Expected the real installed Host theme sheets')
-  await page.addStyleTag({ content: sheets.join('\n') })
-  await page.evaluate(async () => {
-    const modules = window.__kanbanTestModules
-    const id = '@alpacachen/dsh-kanban'
-    if (modules.manifest.modules.some((row) => row.id === id)) await modules.prefetch(id)
-    modules.invalidate(id)
-    document.body.removeAttribute('data-ds-dark-theme')
-  })
-  await page.addScriptTag({ path: fileURLToPath(new URL('../lib/client.js', import.meta.url)) })
+  await loadKanbanFixture(page, base)
   await page.evaluate(async () => {
     const mod = await window.__kanbanTestModules.import('@alpacachen/dsh-kanban')
-    const React = window.__kanbanTestSeeds.react
-    const ReactDOM = window.__kanbanTestSeeds['react-dom/client']
+    const React = await window.__kanbanTestModules.import('react')
+    const ReactDOM = await window.__kanbanTestModules.import('react-dom/client')
     const components = {}
     const dictionaries = {}
     const snapshot = { active: 'en' }
     const services = {
+      remote: { desktopFiles: {} },
       sessions: { async create() { throw new Error("Session creation is disabled in this fixture") } },
       layout: { beginNavigation: () => new AbortController().signal, panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {} },
       locale: {
@@ -274,7 +234,8 @@ try {
   const viewports = { desktop: { width: 1280, height: 900 }, narrow: { width: 390, height: 844 }, short: { width: 800, height: 360 } }
   const checked = []
   const workspaceTrigger = page.getByRole('button', { name: 'Select workspace: Product', exact: true })
-  assert.equal(await page.getByRole('navigation').count(), 0, 'Workspace selection lives in the title instead of a side rail')
+  assert.equal(await page.locator('.kanban-panel-header h1').getByRole('button', { name: 'Select workspace: Product' }).count(), 1)
+  assert.deepEqual(await page.getByRole('navigation').locator('button').allTextContents(), ['Kanban', 'Workflow'])
   assert.equal(await workspaceTrigger.getAttribute('aria-expanded'), 'false')
   await page.evaluate(() => document.documentElement.style.setProperty('--dsh-frame-top-clearance', '48px'))
   for (const platform of ['web', 'win32', 'darwin']) {

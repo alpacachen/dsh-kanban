@@ -1,7 +1,8 @@
+import { modelRuntime } from "./model-runtime"
 import React from "react"
 import { fireEvent, render, screen, within, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { ModelCatalog } from "@deepseek-ai/dsh-api-session-controller/types"
+import type { ModelCatalog } from "@deepseek-ai/dsh-api-settings-controller/types"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { WorkflowPanel } from "../src/client/WorkflowPanel"
 import { WorkflowTaskDetail } from "../src/client/WorkflowTaskDetail"
@@ -31,7 +32,7 @@ afterEach(() => vi.restoreAllMocks())
 describe("Workflow owns stage model configuration", () => {
   it("creates a task from the homepage input alone, without a task title or model controls", async () => {
     const call = vi.fn(async (method: string, args: any) => method === "listWorkflows" ? [flow] : method === "createTask" ? makeTask({ state: "queued", input: { text: args.request.text } }) : method === "getTask" ? makeTask() : { tasks: [], status: {} })
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} />)
     fireEvent.click(await screen.findByRole("button", { name: `${t("wfNewTask")} · Test flow` }))
     expect(screen.queryByRole("combobox")).toBeNull()
     expect(screen.queryByLabelText(t("wfTaskName"))).toBeNull()
@@ -48,7 +49,7 @@ describe("Workflow owns stage model configuration", () => {
 
   it("offers text editing and one model menu while keeping structural edits in Agent chat", async () => {
     const call = vi.fn(async (method: string) => method === "listWorkflows" ? [flow] : { tasks: [], status: {} }), onOpenChat = vi.fn(async () => true)
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} onOpenChat={onOpenChat} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} onOpenChat={onOpenChat} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     const inspector = screen.getByRole("dialog", { name: "Prepare report" })
@@ -77,7 +78,7 @@ describe("Workflow owns stage model configuration", () => {
       }
       return { tasks: [], status: {} }
     })
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     await waitFor(() => expect(screen.getByTitle("Model One · Ultra").hasAttribute("disabled")).toBe(false))
@@ -111,7 +112,7 @@ describe("Workflow owns stage model configuration", () => {
       return { tasks: [], status: {} }
     })
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     const input = screen.getByRole("textbox", { name: t("wfPrompt") }) as HTMLTextAreaElement
@@ -139,7 +140,7 @@ describe("Workflow owns stage model configuration", () => {
       if (method === "updateWorkflow") throw Error("Workflow changed. Refresh and retry.")
       return { tasks: [], status: {} }
     })
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     const input = screen.getByRole("textbox", { name: t("wfPrompt") }) as HTMLTextAreaElement
@@ -172,7 +173,7 @@ describe("Workflow owns stage model configuration", () => {
       }
       return { tasks: [], status: {} }
     })
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     const input = screen.getByRole("textbox", { name: t("wfPrompt") }) as HTMLTextAreaElement
@@ -193,7 +194,7 @@ describe("Workflow owns stage model configuration", () => {
       if (method === "updateWorkflow") throw Error("Workflow changed. Refresh and retry.")
       return { tasks: [], status: {} }
     })
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={loadModels} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     await waitFor(() => expect(screen.getByTitle("Model One · Ultra").hasAttribute("disabled")).toBe(false))
@@ -206,7 +207,7 @@ describe("Workflow owns stage model configuration", () => {
   it("retries native catalog loading without losing an unavailable saved model", async () => {
     const load = vi.fn().mockRejectedValueOnce(Error("private provider diagnostics")).mockRejectedValueOnce(Error("private provider diagnostics")).mockResolvedValue(catalog)
     const call = vi.fn(async (method: string) => method === "listWorkflows" ? [flow] : { tasks: [], status: {} })
-    render(<WorkflowPanel workspaceId="project" api={{ call } as WorkflowApi} loadModels={load} />)
+    render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="project" api={{ call } as WorkflowApi} loadModels={load} />)
     fireEvent.click(await screen.findByRole("button", { name: "Test flow", exact: true }))
     fireEvent.click(screen.getByRole("button", { name: `1. ${t("wfAgent")}: Prepare report` }))
     await waitFor(() => expect(screen.getByTitle(t("wfNativeModel.trigger.fallback")).hasAttribute("disabled")).toBe(false))

@@ -44,7 +44,8 @@ const result = await esbuild.build({
   sourcemap: false,
   minify,
   logLevel: 'info',
-  external: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom/client', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-store'],
+  // Only modules supplied by the DSH browser loader stay external.
+  external: packageJson.dsh.client.external,
   // The native model seat exposes source subpaths; TypeScript uses the package's shipped declarations.
   alias: { '@': resolve(root, 'src/client'), '@deepseek-ai/dsh-client-ui-model-selection/src': resolve(root, 'node_modules/@deepseek-ai/dsh-client-ui-model-selection/src') },
   plugins: [

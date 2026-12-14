@@ -1,3 +1,4 @@
+import { modelRuntime } from "./model-runtime"
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WorkflowPanel } from '../src/client/WorkflowPanel'
@@ -32,7 +33,7 @@ function fixture(initialTasks = [task(), task('task-b', 'flow-b', 'Second report
   })
   return { call, api: { call } as WorkflowApi }
 }
-const mount = (f = fixture(), extra: Record<string, unknown> = {}) => ({ ...f, ...render(<WorkflowPanel workspaceId="workspace" workspaceTitle="Project" api={f.api} {...extra} />) })
+const mount = (f = fixture(), extra: Record<string, unknown> = {}) => ({ ...f, ...render(<WorkflowPanel modelRuntime={modelRuntime} workspaceId="workspace" workspaceTitle="Project" api={f.api} {...extra} />) })
 const openFlow = async () => fireEvent.click(await screen.findByRole('button', { name: 'Research flow', exact: true }))
 const openTask = async () => fireEvent.click(await screen.findByRole('button', { name: 'First research', exact: true }))
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })

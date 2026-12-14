@@ -397,8 +397,8 @@ function apply(ctx) {
             }
           }
         } catch (err) {
-          console.log("dsh-kanban: Failed to read board " + key + ": " + (err && err.message || err));
           if (!isNotFound(err)) {
+            console.log("dsh-kanban: Failed to read board " + key + ": " + (err && err.message || err));
             board.readOnlyReason = "Board could not be read; changes are disabled to protect the existing file.";
             warn(board, board.readOnlyReason);
           }
@@ -1116,7 +1116,7 @@ function apply(ctx) {
             console.log("dsh-kanban: Startup check " + key + ": corrupt data file (" + parsed.kind + "); backed up to " + BOARD_FILE + "." + suffix);
           }
         } catch (err) {
-          if (!err || err.code !== "ENOENT" && err.message !== "ENOENT") {
+          if (!isNotFound(err)) {
             console.log("dsh-kanban: Startup check " + key + ": check failed " + (err && err.message || err));
           }
         }

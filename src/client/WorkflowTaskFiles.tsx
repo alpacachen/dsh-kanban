@@ -1,7 +1,7 @@
 import { workflowErrorText } from "./lib/workflow-errors"
 import { useEffect, useRef, useState } from "react"
 import { FileText, FolderOpen, RotateCcw, ArrowUpRight, Trash2 } from "lucide-react"
-import { Tooltip } from "@deepseek-ai/dsh-client-ui-primitives"
+import { Tooltip } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { Button } from "./components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter } from "./components/ui/dialog"
 import { WorkflowFilePreview } from "./WorkflowFilePreview"

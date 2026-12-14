@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react"
 import { ImagePlus, LoaderCircle, RefreshCw, X } from "lucide-react"
 import { Button } from "./ui/button"
-import { ImageLightbox } from "@deepseek-ai/dsh-client-ui-primitives"
+import { ImageLightbox } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { imageUrl } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 import type { ImageLimits, ImageRef } from "@/lib/types"

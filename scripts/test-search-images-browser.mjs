@@ -4,6 +4,7 @@
  * PLAYWRIGHT_MODULE / CHROME_PATH select existing tooling; no dependencies are installed.
  */
 import assert from 'node:assert/strict'
+import { loadKanbanFixture } from './kanban-browser-fixture.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -139,49 +140,14 @@ try {
   board.cards[0].images.push(initialRef)
   await writeFile(`${output}/fixture-login-error.png`, screenshotPng)
   await writeFile(`${output}/fixture-login-success.png`, successPng)
-  await page.addInitScript(() => {
-    let loader
-    Object.defineProperty(window, '__ModuleLoader__', {
-      configurable: true, get: () => loader,
-      set(value) {
-        loader = value
-        const create = value.create
-        value.create = function (options) {
-          window.__kanbanTestModules = create.call(this, options)
-          window.__kanbanTestSeeds = options.staticModules
-          throw new Error('KANBAN_TEST_BOOT_STOP')
-        }
-      },
-    })
-  })
-  const navigation = await page.goto(base)
-  assert.ok(![401, 403].includes(navigation?.status()), 'Supply the current test Host cookie via DSH_TEST_COOKIE when authentication is required.')
-  await page.waitForFunction(() => window.__kanbanTestModules)
-  await page.evaluate(async () => {
-    for (const id of ['@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-sidebar']) await window.__kanbanTestModules.import(id)
-  })
-  const themePath = await page.evaluate(() => window.__kanbanTestModules.manifest.modules.find(row => row.id === '@deepseek-ai/dsh-client-ui-theme').initialUrl)
-  const themeUrl = new URL(themePath, base)
-  assert.equal(themeUrl.origin, new URL(base).origin)
-  const themeResponse = await page.request.get(themeUrl.href)
-  assert.equal(themeResponse.ok(), true)
-  const themeSource = await themeResponse.text()
-  const sheets = [...themeSource.matchAll(/var (\w+_css_default) = ("(?:[^"\\]|\\.)*");/g)].map(match => JSON.parse(match[2]))
-  assert.ok(sheets.length >= 6, 'Use actual installed Host theme sheets')
-  await page.addStyleTag({ content: sheets.join('\n') })
-  await page.evaluate(async () => {
-    const modules = window.__kanbanTestModules
-    if (modules.manifest.modules.some(row => row.id === '@alpacachen/dsh-kanban')) await modules.prefetch('@alpacachen/dsh-kanban')
-    modules.invalidate('@alpacachen/dsh-kanban')
-    document.body.removeAttribute('data-ds-dark-theme')
-  })
-  await page.addScriptTag({ content: bundleSource })
+  await loadKanbanFixture(page, base)
   await page.evaluate(async () => {
     const mod = await window.__kanbanTestModules.import('@alpacachen/dsh-kanban')
-    const React = window.__kanbanTestSeeds.react
-    const ReactDOM = window.__kanbanTestSeeds['react-dom/client']
+    const React = await window.__kanbanTestModules.import('react')
+    const ReactDOM = await window.__kanbanTestModules.import('react-dom/client')
     const components = {}, dictionaries = {}, snapshot = { active: 'zh' }
     const services = {
+      remote: { desktopFiles: {} },
       sessions: { async create() { throw new Error("Session creation is disabled in this fixture") } },
       layout: { beginNavigation: () => new AbortController().signal, panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {} },
       locale: { register(_namespace, language, values) { dictionaries[language] = values }, bind() { return key => dictionaries.zh[key] ?? key }, subscribe() { return () => {} }, getSnapshot() { return snapshot } },

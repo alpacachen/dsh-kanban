@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Check, MessageSquare, Pencil, Send, Trash2 } from "lucide-react"
-import { MarkdownText } from "@deepseek-ai/dsh-client-ui-primitives"
+import { MarkdownText } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle,

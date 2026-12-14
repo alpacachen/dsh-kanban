@@ -2528,7 +2528,12 @@ function validateWorkflowCommand(method, value, scheduled = false) {
   if (method === "saveWorkflowSchedule") parsed.schedule = commandSchedule(request.schedule);
   return parsed;
 }
-function mountWorkflowReviewApi(ctx, core, protocol) {
+function desktopPeerVerifier(runtimeRequire) {
+  const { apply: apply2 } = runtimeRequire("@deepseek-ai/dsh-host-authentication-desktop");
+  const { scopeOf } = runtimeRequire("@deepseek-ai/dsh-scope");
+  return (peer) => Boolean(peer.ctx && scopeOf(peer.ctx) === peer && peer.ctx.fiber.parent.fiber.runtime?.callback === apply2);
+}
+function mountWorkflowReviewApi(ctx, core, protocol, isDesktopPeer) {
   const { Remote, RemoteError, TypertRemoteService } = protocol;
   for (const method of ["decideReview", "getTask", "listTasks"]) {
     if (typeof core?.[method] !== "function") throw new TypeError(`Workflow core requires ${method}`);
@@ -2563,8 +2568,8 @@ function mountWorkflowReviewApi(ctx, core, protocol) {
   };
   const admit = (callCtx, method) => {
     const invocation = callCtx.invocation;
-    const browserPeer = callCtx.connection.browserPeer;
-    if (!invocation || !browserPeer || invocation.peer !== browserPeer || browserPeer.principal?.kind !== "owner" || browserPeer.signal?.aborted !== false || invocation.service !== WORKFLOW_REVIEW_NAMESPACE || invocation.request?.namespace !== WORKFLOW_REVIEW_NAMESPACE || invocation.request?.method !== method) {
+    const peer = invocation?.peer;
+    if (!peer || peer.principal?.kind !== "owner" || peer.signal?.aborted !== false || !callCtx.get("deviceHub")?.lookup(peer) && !isDesktopPeer?.(peer) || invocation.service !== WORKFLOW_REVIEW_NAMESPACE || invocation.request?.namespace !== WORKFLOW_REVIEW_NAMESPACE || invocation.request?.method !== method) {
       throw new RemoteError("workflow/browser-required", "This operation requires the authenticated Workflow UI.", {});
     }
     if (invocation.signal?.aborted !== false) {
@@ -2596,7 +2601,7 @@ function mountWorkflowReviewApi(ctx, core, protocol) {
   const initializers = [];
   class WorkflowReviewApi extends TypertRemoteService {
     static {
-      this.inject = ["connection", "typertGateway"];
+      this.inject = ["typertGateway"];
     }
     constructor(serviceCtx) {
       super(serviceCtx, WORKFLOW_REVIEW_NAMESPACE);
@@ -3432,7 +3437,12 @@ async function apply(ctx) {
       onError: (error) => console.warn("Workflow schedule:", error?.code ?? "WF_INTERNAL")
     });
     await runner.start();
-    apiFiber = mountWorkflowReviewApi(ctx, core, protocol);
+    apiFiber = mountWorkflowReviewApi(
+      ctx,
+      core,
+      protocol,
+      ctx.profileContext.name === "desktop" ? desktopPeerVerifier(runtimeRequire) : void 0
+    );
     await apiFiber;
     removeTools = mountWorkflowManagementTools(ctx, core);
     scheduler.start();

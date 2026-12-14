@@ -33,7 +33,7 @@ async function boot() {
   }
   // Sibling providers exercise real Cordis injection instead of root object shortcuts.
   await root.plugin({ apply(ctx) {
-    ctx.provide('connection', connection)
+    ctx.provide('deviceHub', { lookup: peer => peer === connection.browserPeer ? { kind: 'browser' } : undefined })
     ctx.provide('typertGateway', {})
   } })
   const fiber = mountWorkflowReviewApi(root, core, protocol)

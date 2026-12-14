@@ -42,7 +42,7 @@ async function boot(omitted = []) {
   const connection = { browserPeer: { id: 'browser-1', principal: { kind: 'owner' }, signal: peerAbort.signal } }
   const core = Object.fromEntries(['decideReview', ...Object.keys(calls)].filter(name => !omitted.includes(name))
     .map(name => [name, vi.fn(async () => ({ method: name }))]))
-  await root.plugin({ apply(ctx) { ctx.provide('connection', connection); ctx.provide('typertGateway', {}) } })
+  await root.plugin({ apply(ctx) { ctx.provide('deviceHub', { lookup: peer => peer === connection.browserPeer ? { kind: 'browser' } : undefined }); ctx.provide('typertGateway', {}) } })
   const fiber = mountWorkflowReviewApi(root, core, protocol)
   await fiber
   const view = (method, overrides = {}) => root.extend({ invocation: {
@@ -252,7 +252,7 @@ describe('Workflow product browser API', () => {
         const load = name => import(pathToFileURL(r.resolve(name)).href);
         (async () => {
           const { Context } = await load('@deepseek-ai/cordis');
-          const { HostConnectionService } = await load('@deepseek-ai/dsh-client-connection');
+          const connectionPlugin = await load('@deepseek-ai/dsh-client-connection');
           const { TypertRegistry } = await load('@deepseek-ai/dsh-typert-registry');
           const { TypertGatewayService } = await load('@deepseek-ai/dsh-api-gateway');
           const { RemoteAccessService } = await load('@deepseek-ai/dsh-api-remote-access');
@@ -261,21 +261,24 @@ describe('Workflow product browser API', () => {
           const fixtures = JSON.parse(process.argv[2]);
           const root = new Context();
           try {
-            await root.plugin({ apply(ctx) { new HostConnectionService(ctx, [], {
-              isAuthenticated: () => true, authenticateApi: () => undefined,
-            }); } });
+            await root.plugin(connectionPlugin);
+            const connection = root.get('connection');
+            const browser = connection.createPeer({ principal: { kind: 'owner' } });
+            connection.authentication.register({ authenticate: () => browser });
             await root.plugin(TypertRegistry);
             await root.plugin(RemoteAccessService);
             await root.plugin(TypertGatewayService, {});
+            await root.plugin((await load('@deepseek-ai/dsh-device-hub')).default, { maxDevices: 10, pollIntervalMs: 1000 });
+            root.deviceHub.bindLogin(browser, { id: require('node:crypto').randomUUID(), kind: 'browser', secure: false });
             const core = { decideReview() {} };
             for (const name of Object.keys(fixtures)) core[name] = async (...args) => {
               if (name === 'generateWorkflow') assert.equal(args[2].aborted, false);
               return { name, argumentCount: args.length };
             };
             await mountWorkflowReviewApi(root, core, protocol);
-            const connection = root.get('connection');
             const admitted = connection.admit({ headers: { host: '127.0.0.1:60234', origin: 'http://127.0.0.1:60234' } });
-            assert.equal(admitted.peer, connection.browserPeer);
+            assert.equal(admitted.peer, browser);
+            assert.notEqual(admitted.peer, connection.browserPeer);
             const handler = connection.createSharedFetchHandler('/api');
             async function call(name, args) {
               const method = 'workflowReview/' + name;

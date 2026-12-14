@@ -26,9 +26,7 @@ Both live under **Kanban · Workflow** in the sidebar. Switch modes beside the w
 
 ## Get started
 
-Version **1.13.1** requires **DSH 0.2.2-rc.5** and supports desktop and Web. For Workflow, configure an execution model in DSH first.
-
-> For **DSH 0.2.2-rc.3**, install `@alpacachen/dsh-kanban@1.13.0`.
+**1.14.0** requires **DSH 0.3.0-rc.1** and supports desktop and Web. For Workflow, configure an execution model in DSH first.
 
 **Desktop** — Open **Plugins**, add `@alpacachen/dsh-kanban`, and enable it.
 

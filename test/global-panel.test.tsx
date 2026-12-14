@@ -1,3 +1,4 @@
+import { modelRuntime } from "./model-runtime"
 import React from "react"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -12,6 +13,7 @@ const workspaces = [
   { workspaceId: "b", title: "Beta", path: "/projects/b", sessionIds: [] },
 ]
 const props = (items = workspaces, current = "current") => ({
+  ...modelRuntime,
   useWorkspaces: (select: any) => select({ items, phase: "ready", state: "idle" }),
   useSessions: (select: any) => select({ byId: current ? { [current]: { id: current, retainedBy: { mainView: 1 } } } : {} }),
   onCreateConversation: vi.fn(),
@@ -168,14 +170,14 @@ function plugin() {
   const registrations: any[] = [], disposers: (() => void)[] = []
   const layout = { beginNavigation: vi.fn(() => new AbortController().signal), panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel: vi.fn() }
   const sessions = { create: vi.fn(async () => "fresh-session"), retain: vi.fn(), list: { getSnapshot: () => ({ byId: { "stage-session": {}, "next-session": {}, missing: {} } }) }, refresh: vi.fn(async () => {}) }
-  const uiWorkspace = { openSession: vi.fn() }
+  const uiWorkspace = { openSession: vi.fn(), openWorkspace: vi.fn() }
   const modelCatalog = vi.fn()
   const ctx = {
-    layout, sessions, uiWorkspace,
+    layout, sessions, uiWorkspace, remote: { models: { catalog: modelCatalog }, desktopFiles: { open: vi.fn() } },
     get: (name: string) => name === "slots" ? {
       inject: (_name: string, setup: () => void) => setup(),
       register: (meta: unknown, Component: any) => { registrations.push({ meta, Component }); return () => {} },
-    } : name === "remote.session" ? { modelCatalog } : undefined,
+    } : undefined,
     effect: (setup: () => (() => void)) => { disposers.push(setup()) },
   }
   KanbanPlugin.apply(ctx as any)
@@ -226,7 +228,10 @@ describe("panel registration and new conversations", () => {
     expect(installed.sessions.retain).toHaveBeenLastCalledWith("next-session", { source: "workflowView" })
     const renderFactorySlot = vi.fn()
     installed.registrations.find(({ meta }) => meta.name === "kanban.execution").Component({ renderFactorySlot })
-    expect(renderFactorySlot).toHaveBeenCalledWith("conversation.content", { variant: "embedded", phase: "active", hero: false }, { slots: { views: expect.any(Function) } })
+    expect(renderFactorySlot).toHaveBeenCalledWith("conversation.content", { variant: "embedded", phase: "active", hero: false, onWorkspaceSelected: expect.any(Function) }, { slots: { views: expect.any(Function) } })
+    const adopt = vi.fn()
+    renderFactorySlot.mock.calls[0]![1].onWorkspaceSelected("project", adopt)
+    expect(installed.uiWorkspace.openWorkspace).toHaveBeenCalledExactlyOnceWith("project", adopt)
     const NativeView = renderFactorySlot.mock.calls[0]![2].slots.views
     render(<NativeView renderSlot={renderSlot} />)
     expect(renderSlot).toHaveBeenLastCalledWith("conversation.session", { view: "chat" })

@@ -2,7 +2,7 @@ import { cleanup } from "@testing-library/react"
 import { afterEach, vi } from "vitest"
 
 // Host rendering is verified in the built-bundle browser/desktop checks.
-vi.mock("@deepseek-ai/dsh-client-ui-primitives", async () => {
+vi.mock("@deepseek-ai/dsh-client-ui-primitives/client", async () => {
   const { createElement, useLayoutEffect, useRef, forwardRef } = await import("react")
   const { createPortal } = await import("react-dom")
   const useLayer = (panel: { current: HTMLElement | null }, open: boolean, onClose: () => void) => {
@@ -43,14 +43,6 @@ vi.mock("@deepseek-ai/dsh-client-ui-primitives", async () => {
         createElement("img", { src, alt }), createElement("button", { onClick: onClose }, labels.close)), document.body),
   }
 })
-
-vi.mock("@deepseek-ai/dsh-client-store", () => ({
-  createSnapshotStore: (initial: any) => {
-    let state = initial
-    const listeners = new Set<() => void>()
-    return { getSnapshot: () => state, subscribe: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn) }, update: (mutate: (value: any) => void) => { state = structuredClone(state); mutate(state); listeners.forEach(fn => fn()) } }
-  },
-}))
 
 afterEach(() => {
   cleanup()

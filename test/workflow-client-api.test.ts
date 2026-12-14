@@ -110,8 +110,8 @@ describe("Workflow shared Gateway transport", () => {
     await expect(pending).rejects.toMatchObject({ name: "AbortError" })
   })
 
-  // Runs the real installed 0.2.2-rc.5 Connection + Gateway in a fresh Cordis root.
-  // Only auth admission is a synthetic boolean fixture: no credentials/profile,
+  // Runs the real installed 0.3.0-rc.1 Connection + Gateway in a fresh Cordis root.
+  // Uses a synthetic Web login and an ephemeral Desktop credential. No personal profile,
   // HTTP listener, live browser, or live workflow state is used or accessed.
   it.skipIf(!process.env.DSH_INSTALL_DIR || !process.env.DSH_NODE_EXECUTABLE)(
     "round-trips through the installed shared handler and refuses an independent API owner", async () => {
@@ -123,21 +123,24 @@ describe("Workflow shared Gateway transport", () => {
         const load = name => import(pathToFileURL(r.resolve(name)).href);
         (async () => {
           const { Context } = await load('@deepseek-ai/cordis');
-          const { HostConnectionService } = await load('@deepseek-ai/dsh-client-connection');
+          const connectionPlugin = await load('@deepseek-ai/dsh-client-connection');
           const { TypertRegistry } = await load('@deepseek-ai/dsh-typert-registry');
           const { TypertGatewayService } = await load('@deepseek-ai/dsh-api-gateway');
           const { RemoteAccessService } = await load('@deepseek-ai/dsh-api-remote-access');
           const protocol = await load('@deepseek-ai/dsh-typert-protocol');
-          const { mountWorkflowReviewApi } = await import(pathToFileURL(process.argv[3]).href);
+          const { desktopPeerVerifier, mountWorkflowReviewApi } = await import(pathToFileURL(process.argv[3]).href);
           const root = new Context();
           let authenticated = true, calls = 0;
           try {
-            await root.plugin({ apply(ctx) { new HostConnectionService(ctx, [], {
-              isAuthenticated: () => authenticated, authenticateApi: () => undefined,
-            }); } });
+            await root.plugin(connectionPlugin);
+            const connection = root.get('connection');
+            const browser = connection.createPeer({ principal: { kind: 'owner' } });
+            connection.authentication.register({ authenticate: () => authenticated ? browser : undefined });
             await root.plugin(TypertRegistry);
             await root.plugin(RemoteAccessService);
             await root.plugin(TypertGatewayService, {});
+            await root.plugin((await load('@deepseek-ai/dsh-device-hub')).default, { maxDevices: 10, pollIntervalMs: 1000 });
+            root.deviceHub.bindLogin(browser, { id: require('node:crypto').randomUUID(), kind: 'browser', secure: false });
             await mountWorkflowReviewApi(root, {
               getTask: async taskId => {
                 calls++;
@@ -145,11 +148,11 @@ describe("Workflow shared Gateway transport", () => {
                 return { id: taskId };
               },
               listTasks: async () => [], decideReview: async () => ({}),
-            }, protocol);
-            const connection = root.get('connection');
+            }, protocol, desktopPeerVerifier(r));
             const trusted = { headers: { host: '127.0.0.1:60234', origin: 'http://127.0.0.1:60234' } };
             const admitted = connection.admit(trusted);
-            assert.equal(admitted.peer, connection.browserPeer);
+            assert.equal(admitted.peer, browser);
+            assert.notEqual(admitted.peer, connection.browserPeer);
             assert.equal(connection.admit({ headers: { host: '127.0.0.1:60234', origin: 'https://evil.example' } }).rejection, 403);
             authenticated = false;
             assert.equal(connection.admit(trusted).rejection, 401);
@@ -165,13 +168,24 @@ describe("Workflow shared Gateway transport", () => {
             const rejected = await (await handler.fetch(request(), independent)).json();
             assert.equal(rejected.result.error.code, 'workflow/browser-required');
             assert.equal(calls, 1);
+            const internal = await (await handler.fetch(request(), connection.browserPeer)).json();
+            assert.equal(internal.result.error.code, 'workflow/browser-required');
+            const desktop = await load('@deepseek-ai/dsh-host-authentication-desktop');
+            const secret = require('node:crypto').randomBytes(32).toString('base64url');
+            await root.plugin(desktop, { readSecret: () => secret });
+            const desktopPeer = connection.admit({ headers: { ...trusted.headers, cookie: 'dsh-desktop-session=' + secret } }).peer;
+            assert.ok(desktopPeer);
+            assert.equal((await (await handler.fetch(request(), desktopPeer)).json()).result.ok, true);
+            const copied = await (await handler.fetch(request(), { ...desktopPeer })).json();
+            assert.equal(copied.result.error.code, 'workflow/browser-required');
+            assert.equal(calls, 2);
             const conflictBody = JSON.parse(process.argv[1]);
             conflictBody.payload.args.taskId = 'conflict';
             const conflict = await (await handler.fetch(new Request(request(), {
               body: JSON.stringify(conflictBody),
             }), admitted.peer)).json();
             assert.deepEqual(conflict.result.error, { code: 'workflow/review-conflict', message: 'Safe conflict.', details: { code: 'WF_REVIEW_CONFLICT' } });
-            assert.equal(calls, 2);
+            assert.equal(calls, 3);
             console.log(JSON.stringify(envelope));
           } finally { await root.fiber.dispose(); }
         })().catch(error => { console.error(error); process.exitCode = 1; });

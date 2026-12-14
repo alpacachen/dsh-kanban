@@ -1,10 +1,11 @@
 // Real built client + Host theme, isolated fixture data. No live board writes.
 // Build first; PLAYWRIGHT_MODULE may point to an existing Playwright installation.
 import assert from 'node:assert/strict'
+import { loadKanbanFixture } from './kanban-browser-fixture.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 
 const modulePath = process.env.PLAYWRIGHT_MODULE ?? 'playwright'
 const { chromium } = await import(isAbsolute(modulePath) ? pathToFileURL(modulePath).href : modulePath)
@@ -41,39 +42,13 @@ try {
     requests.push(request.method)
     return route.fulfill({ json: { board } })
   })
-  await page.addInitScript(() => {
-    let loader
-    Object.defineProperty(window, '__ModuleLoader__', {
-      configurable: true, get: () => loader,
-      set(value) {
-        loader = value
-        const create = value.create
-        value.create = function (options) {
-          window.__testModules = create.call(this, options)
-          window.__testSeeds = options.staticModules
-          throw new Error('KANBAN_TEST_BOOT_STOP')
-        }
-      },
-    })
-  })
-  const response = await page.goto(base)
-  assert.notEqual(response.status(), 401, 'Supply the current GUI cookie via DSH_TEST_COOKIE; authentication is not bypassed')
-  await page.waitForFunction(() => window.__testModules)
-  const themeUrl = await page.evaluate(() => window.__testModules.manifest.modules.find(row => row.id === '@deepseek-ai/dsh-client-ui-theme').initialUrl)
-  const theme = await (await page.request.get(new URL(themeUrl, base).href)).text()
-  const sheets = [...theme.matchAll(/var (\w+_css_default) = ("(?:[^"\\]|\\.)*");/g)].map(match => JSON.parse(match[2]))
-  assert.ok(sheets.length >= 6, 'Host theme sheets must be available')
-  await page.addStyleTag({ content: sheets.join('\n') })
+  await loadKanbanFixture(page, base)
   await page.evaluate(async () => {
-    if (window.__testModules.manifest.modules.some(row => row.id === '@alpacachen/dsh-kanban')) await window.__testModules.prefetch('@alpacachen/dsh-kanban')
-    window.__testModules.invalidate('@alpacachen/dsh-kanban')
-  })
-  await page.addScriptTag({ path: fileURLToPath(new URL('../lib/client.js', import.meta.url)) })
-  await page.evaluate(async () => {
-    const plugin = await window.__testModules.import('@alpacachen/dsh-kanban')
+    const plugin = await window.__kanbanTestModules.import('@alpacachen/dsh-kanban')
     const dictionaries = {}
     const components = {}
     const services = {
+      remote: { desktopFiles: {} },
       sessions: { async create() { throw new Error("Session creation is disabled in this fixture") } },
       layout: { beginNavigation: () => new AbortController().signal, panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {} },
       locale: {
@@ -91,7 +66,9 @@ try {
     root.style.height = '100dvh'
     document.body.style.margin = '0'
     document.body.append(root)
-    window.__testSeeds['react-dom/client'].createRoot(root).render(window.__testSeeds.react.createElement(components.kanban, { useWorkspaces: select => select({ items: [{ workspaceId: 'fixture-workspace', title: 'Fixture workspace', path: '/fixtures/workspace', sessionIds: [] }], phase: 'ready', state: 'idle' }), useSessions: select => select({ byId: {} }) }))
+    const React = await window.__kanbanTestModules.import('react')
+    const ReactDOM = await window.__kanbanTestModules.import('react-dom/client')
+    ReactDOM.createRoot(root).render(React.createElement(components.kanban, { useWorkspaces: select => select({ items: [{ workspaceId: 'fixture-workspace', title: 'Fixture workspace', path: '/fixtures/workspace', sessionIds: [] }], phase: 'ready', state: 'idle' }), useSessions: select => select({ byId: {} }) }))
   })
   const titles = () => page.locator('.kanban-card-title').allTextContents()
   const chooseLabel = async name => {

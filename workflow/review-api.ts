@@ -142,6 +142,15 @@ export function validateWorkflowCommand(method: string, value: unknown, schedule
   return parsed
 }
 
+// Desktop owns a private Peer outside DeviceHub. Verify its actual scope and
+// the installed authentication plugin's callback, never a claimed name or ID.
+export function desktopPeerVerifier(runtimeRequire: NodeJS.Require) {
+  const { apply } = runtimeRequire('@deepseek-ai/dsh-host-authentication-desktop')
+  const { scopeOf } = runtimeRequire('@deepseek-ai/dsh-scope')
+  return peer => Boolean(peer.ctx && scopeOf(peer.ctx) === peer
+    && peer.ctx.fiber.parent.fiber.runtime?.callback === apply)
+}
+
 /**
  * Mount browser-only Remote methods over the shared DSH Gateway, not a new HTTP route.
  * `protocol` is the installed public @deepseek-ai/dsh-typert-protocol module supplied
@@ -157,7 +166,7 @@ export function validateWorkflowCommand(method: string, value: unknown, schedule
  * Browser-peer admission is not proof of a physical click or a full-access sandbox.
  * Returns the Cordis plugin fiber; its owner disposes it with the surrounding plugin.
  */
-export function mountWorkflowReviewApi(ctx, core, protocol) {
+export function mountWorkflowReviewApi(ctx, core, protocol, isDesktopPeer?: ReturnType<typeof desktopPeerVerifier>) {
   const { Remote, RemoteError, TypertRemoteService } = protocol
   for (const method of ['decideReview', 'getTask', 'listTasks']) {
     if (typeof core?.[method] !== 'function') throw new TypeError(`Workflow core requires ${method}`)
@@ -196,10 +205,11 @@ export function mountWorkflowReviewApi(ctx, core, protocol) {
 
   const admit = (callCtx, method) => {
     const invocation = callCtx.invocation
-    const browserPeer = callCtx.connection.browserPeer
-    if (!invocation || !browserPeer || invocation.peer !== browserPeer
-      || browserPeer.principal?.kind !== 'owner'
-      || browserPeer.signal?.aborted !== false
+    // DSH 0.3 gives each browser login its own DeviceHub binding. An API
+    // owner or the in-process connection.browserPeer alone cannot approve.
+    const peer = invocation?.peer
+    if (!peer || peer.principal?.kind !== 'owner' || peer.signal?.aborted !== false
+      || (!callCtx.get('deviceHub')?.lookup(peer) && !isDesktopPeer?.(peer))
       || invocation.service !== WORKFLOW_REVIEW_NAMESPACE
       || invocation.request?.namespace !== WORKFLOW_REVIEW_NAMESPACE
       || invocation.request?.method !== method) {
@@ -231,7 +241,7 @@ export function mountWorkflowReviewApi(ctx, core, protocol) {
 
   const initializers: ((this: WorkflowReviewApi) => void)[] = []
   class WorkflowReviewApi extends TypertRemoteService {
-    static inject = ['connection', 'typertGateway']
+    static inject = ['typertGateway']
 
     constructor(serviceCtx) {
       super(serviceCtx, WORKFLOW_REVIEW_NAMESPACE)
