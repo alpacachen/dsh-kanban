@@ -1,6 +1,6 @@
 import { workflowErrorText } from "./lib/workflow-errors"
 import { useEffect, useMemo, useState } from "react"
-import { CodeBlock, MarkdownText, Modal } from "@deepseek-ai/dsh-client-ui-primitives"
+import { CodeBlock, MarkdownText, Modal } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { useT } from "./lib/i18n"
 import type { WorkflowFileTarget, WorkflowTaskFile } from "./lib/workflow-types"
 

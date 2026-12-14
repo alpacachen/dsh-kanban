@@ -20,7 +20,6 @@ const load = name => import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`
 const { Context } = await load('cordis')
 const { LlmAdapter, assistantStreamFirstTokenTime } = await load('dsh-llm')
 const { installModelSelection } = await load('dsh-agent')
-const { ToolExecutionPipeline } = await load('dsh-tools/pipeline')
 const temporary = await realpath(await mkdtemp(join(tmpdir(), 'dsh-workflow-native-')))
 process.env.DSH_HOME = temporary
 process.env.DSH_PROFILE_DIR = join(temporary, 'unused-profile')
@@ -30,12 +29,12 @@ root.on('internal/error', error => errors.push(error))
 const requestedModels = []
 let executor, owner, bodies = 0, denied = false, rounds = 32, calls = 0, mounted = 0, holding = false, toolStarted, nativeReportReads = 0
 try {
-  for (const name of ['dsh-session', 'dsh-session-projection', 'dsh-system-prompt', 'dsh-tools', 'dsh-llm', 'dsh-agent']) {
+  for (const name of ['dsh-session-store', 'dsh-session-data-persisted', 'dsh-session-projection', 'dsh-system-prompt', 'dsh-tools', 'dsh-llm', 'dsh-agent']) {
     const module = await load(name); await root.plugin(module.default ?? module)
   }
   for (const [name, config] of [
     ['dsh-session-persistence-jsonl', { root: join(temporary, 'sessions'), compression: 'none' }],
-    ['dsh-jobs-local', undefined], ['dsh-tool-executor-native', undefined], ['dsh-agent-loop', { agents: [] }],
+    ['dsh-jobs-local', undefined], ['dsh-tool-registry-native', undefined], ['dsh-agent-loop', {}],
   ]) { const module = await load(name); await root.plugin(module.default ?? module, config) }
   await root.plugin({ apply(ctx) {
     ctx.provide('agentPresets', {
@@ -214,16 +213,16 @@ try {
     const removeTools = mountWorkflowManagementTools({ tools: root.tools,
       workingDirectory: { get: session => session.header.cwd }, workspaceRegistry: { resolveByPath: async () => workspaceRegistry.get('native-workspace') } }, core)
     try {
-      const pipeline = new ToolExecutionPipeline(root)
       for (const [name, args] of [
         ['workflow_get_task', { taskId: task.id }],
         ['workflow_list', {}],
         ['workflow_list_tasks', { workflowId: published.id }],
         ['workflow_get_stage_trace', { taskId: task.id, stageId: 'work' }],
       ]) {
-        const prepared = await pipeline.prepare({ callId: randomUUID(), name, arguments: args, agent: reader.agent, signal: new AbortController().signal })
-        assert.equal(prepared.kind, 'dispatch')
-        const result = await pipeline.complete(prepared.exec, await pipeline.dispatch(prepared.exec))
+        const { results: [{ result }] } = await root.tools.execute({
+          calls: [{ type: 'tool-call', id: randomUUID(), name, arguments: JSON.stringify(args) }],
+          agent: reader.agent, signal: new AbortController().signal,
+        })
         assert.equal(result.isError, false, `${name}: ${JSON.stringify(result)}`)
         assert.deepEqual(JSON.parse(result.content[0].text), result.value)
         if (name === 'workflow_get_task') assert.equal(result.value.attempts.length, 2)

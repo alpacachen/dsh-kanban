@@ -4,10 +4,10 @@ import { ChevronDown, ChevronRight, Clock, FileText, MessageSquare, Plus, Trash2
 import { Button } from "./components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter } from "./components/ui/dialog"
 import { Textarea } from "./components/ui/textarea"
-import type { ModelCatalog } from "@deepseek-ai/dsh-api-session-controller/types"
-import { Modal, Tooltip } from "@deepseek-ai/dsh-client-ui-primitives"
+import type { ModelCatalog } from "@deepseek-ai/dsh-api-settings-controller/types"
+import { Modal, Tooltip } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { WorkflowStageEditor } from "./WorkflowStageEditor"
-import { WorkflowStageModel } from "./WorkflowStageModel"
+import { WorkflowStageModel, type ModelRuntime } from "./WorkflowStageModel"
 import { WorkflowTaskDetail } from "./WorkflowTaskDetail"
 import { WorkflowDiagram } from "./WorkflowDiagram"
 import { WorkflowSchedule, WorkflowScheduleStatus } from "./WorkflowSchedule"
@@ -17,7 +17,8 @@ import type { TaskOverview, TaskSummary, Workflow, WorkflowApi, WorkflowCommand,
 export type { WorkflowApi } from "./lib/workflow-types"
 
 type View = { kind: "library" } | { kind: "flow"; id: string } | { kind: "task"; id: string; flowId: string }
-export function WorkflowPanel({ workspaceId, workspaceTitle, api, onDirtyChange, onOpenChat, onOpenSession, renderExecution, loadModels }: {
+export function WorkflowPanel({ workspaceId, workspaceTitle, api, onDirtyChange, onOpenChat, onOpenSession, renderExecution, loadModels, modelRuntime }: {
+  modelRuntime: ModelRuntime
   workspaceId: string; workspaceTitle?: string; api?: WorkflowApi; onDirtyChange?: (dirty: boolean) => void
   loadModels?: () => Promise<ModelCatalog>
   renderExecution?: (sessionId: string, content?: ReactNode) => ReactNode
@@ -233,7 +234,7 @@ export function WorkflowPanel({ workspaceId, workspaceTitle, api, onDirtyChange,
           <div className="workflow-root workflow-config-content">
             {error && <p className="workflow-error" role="alert">{workflowErrorText(error)}</p>}
             <WorkflowStageEditor key={`${flow.id}:${selectedStage.id}`} prompt={selectedStage.prompt ?? ""} required={selectedStage.kind === "agent"} disabled={busy || Boolean(loadError)} onSave={(prompt, original) => updateStage({ prompt }, original)} onDirtyChange={setStageDirty}>
-              {selectedStage.kind === "agent" && <WorkflowStageModel selection={selectedStage.modelSelection} loadModels={loadModels} disabled={busy || Boolean(loadError)} onChange={selection => updateStage({ modelSelection: selection })} />}
+              {selectedStage.kind === "agent" && <WorkflowStageModel {...modelRuntime} selection={selectedStage.modelSelection} loadModels={loadModels} disabled={busy || Boolean(loadError)} onChange={selection => updateStage({ modelSelection: selection })} />}
               <Button type="button" size="icon" variant="ghost" disabled={chatBusy || !onOpenChat || busy} aria-label={t("wfEditStageWithAgent")} title={t("wfEditStageWithAgent")} onClick={() => void talkToAgent(flow, selectedStage.id)}><MessageSquare /></Button>
             </WorkflowStageEditor>
             {selectedStage.returnStageId && <p className="workflow-note">{t("wfReturnTarget")}: {flow.definition.stages.find(stage => stage.id === selectedStage.returnStageId)?.title}</p>}

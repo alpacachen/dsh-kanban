@@ -1,7 +1,7 @@
 import { workflowErrorText } from "./lib/workflow-errors"
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, Copy, Download, RotateCcw, Check, OctagonX, Trash2, ArrowUpRight } from "lucide-react"
-import { Modal, MarkdownText } from "@deepseek-ai/dsh-client-ui-primitives"
+import { Modal, MarkdownText } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { Button } from "./components/ui/button"
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./components/ui/tooltip"
 import { Textarea } from "./components/ui/textarea"

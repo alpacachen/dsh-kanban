@@ -14,7 +14,7 @@ const anchor = join(installDir, 'package.json')
 const runtimeRequire = createRequire(anchor)
 const manifest = runtimeRequire(anchor)
 assert.equal(manifest.name, '@deepseek-ai/dsh')
-assert.equal(manifest.version, '0.2.2-rc.5', 'Review the installed contracts before widening this version check.')
+assert.equal(manifest.version, '0.3.0-rc.1', 'Review the installed contracts before widening this version check.')
 const load = name => import(pathToFileURL(runtimeRequire.resolve(name)).href)
 const protocolPath = runtimeRequire.resolve('@deepseek-ai/dsh-typert-protocol')
 const gatewayRequire = createRequire(runtimeRequire.resolve('@deepseek-ai/dsh-api-gateway'))
@@ -61,8 +61,8 @@ try {
       lookups: { definitions() { return [] } }, resources: { entries() { return [] } },
     })
     ctx.provide('remoteAccess', { decide() { return { kind: 'deny', reason: 'no-allow' } } })
+    ctx.provide('deviceHub', { lookup: peer => peer === browserPeer ? { kind: 'browser' } : undefined })
     ctx.provide('connection', {
-      browserPeer,
       rpc: { intercept(channel, matches, handler) {
         assert.equal(intercepted, undefined, 'Exactly one Gateway interceptor is expected.')
         intercepted = { channel, matches, handler }

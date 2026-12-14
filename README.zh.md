@@ -26,9 +26,7 @@
 
 ## 开始使用
 
-**1.13.1** 需要 **DSH 0.2.2-rc.5**，支持桌面端与 Web。使用 Workflow 前，先在 DSH 中配置可用模型。
-
-> 使用 **DSH 0.2.2-rc.3** 时，请安装 `@alpacachen/dsh-kanban@1.13.0`。
+**1.14.0** 需要 **DSH 0.3.0-rc.1**，支持桌面端与 Web。使用 Workflow 前，先在 DSH 中配置可用模型。
 
 **桌面端** — 打开「插件」，添加并启用 `@alpacachen/dsh-kanban`。
 

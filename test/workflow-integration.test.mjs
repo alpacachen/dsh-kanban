@@ -125,7 +125,7 @@ async function boot({ root = temp(), path = ':memory:', workflow, manual = false
   }
   const host = { store, runner, executor, attachments, context, connection, peerAbort, workflow, root, errors }
   hosts.push(host)
-  await context.plugin({ apply(ctx) { ctx.provide('connection', connection); ctx.provide('typertGateway', {}) } })
+  await context.plugin({ apply(ctx) { ctx.provide('deviceHub', { lookup: peer => peer === connection.browserPeer ? { kind: 'browser' } : undefined }); ctx.provide('typertGateway', {}) } })
   host.fiber = mountWorkflowReviewApi(context, core, protocol)
   await host.fiber
   host.api = (method, overrides = {}) => context.extend({ invocation: {

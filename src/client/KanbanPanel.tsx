@@ -7,20 +7,20 @@ import type {} from "@deepseek-ai/dsh-client-ui-session/client"
 import { KanbanView, type KanbanViewProps } from "./KanbanView"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./components/ui/dropdown-menu"
 import { useT } from "./lib/i18n"
-import type { ModelCatalog } from "@deepseek-ai/dsh-api-session-controller/types"
+import type { ModelCatalog } from "@deepseek-ai/dsh-api-settings-controller/types"
 import { WorkflowPanel, type WorkflowApi } from "./WorkflowPanel"
 
 const WORKSPACE_KEY = "dsh-kanban:workspace"
 const MODE_KEY = "dsh-kanban:mode"
 
-type KanbanPanelProps = Pick<PropsRuntime<"main">, "useWorkspaces" | "useSessions"> & Pick<KanbanViewProps, "onCreateConversation"> & {
+type KanbanPanelProps = Pick<PropsRuntime<"main">, "useWorkspaces" | "useSessions" | "useMobile" | "useDocumentPortal"> & Pick<KanbanViewProps, "onCreateConversation"> & {
   onOpenSession?: (sessionId: string) => void
   renderExecution?: (sessionId: string, content?: ReactNode) => ReactNode
   loadModels?: () => Promise<ModelCatalog>
   workflowApi?: WorkflowApi
 }
 
-export function KanbanPanel({ useWorkspaces, useSessions, onCreateConversation, workflowApi, onOpenSession, renderExecution, loadModels }: KanbanPanelProps) {
+export function KanbanPanel({ useWorkspaces, useSessions, useMobile, useDocumentPortal, onCreateConversation, workflowApi, onOpenSession, renderExecution, loadModels }: KanbanPanelProps) {
   const t = useT()
   const [mode, setMode] = useState<"kanban" | "workflow">(() => {
     try { return localStorage.getItem(MODE_KEY) === "workflow" ? "workflow" : "kanban" } catch { return "kanban" }
@@ -86,7 +86,7 @@ export function KanbanPanel({ useWorkspaces, useSessions, onCreateConversation, 
         </nav>
       </header>
       {workspace ? mode === "workflow"
-        ? <WorkflowPanel loadModels={loadModels} renderExecution={renderExecution} onOpenSession={onOpenSession} key={workspaceId} workspaceId={workspaceId} workspaceTitle={workspace.title} api={workflowApi} onDirtyChange={setDirty} onOpenChat={(text, signal) => onCreateConversation(workspace.workspaceId, { text, files: [] }, signal)} />
+        ? <WorkflowPanel modelRuntime={{ useMobile, useDocumentPortal }} loadModels={loadModels} renderExecution={renderExecution} onOpenSession={onOpenSession} key={workspaceId} workspaceId={workspaceId} workspaceTitle={workspace.title} api={workflowApi} onDirtyChange={setDirty} onOpenChat={(text, signal) => onCreateConversation(workspace.workspaceId, { text, files: [] }, signal)} />
         : <KanbanView key={workspaceId} workspaceId={workspace.workspaceId} onCreateConversation={onCreateConversation} />
         : <div className="kanban-panel-empty" role={state === "error" ? "alert" : "status"}>
           {state === "error" ? `${t("loadFailed")}${error?.message ?? ""}` : t(phase !== "ready" ? "loadingWorkspaces" : items.length ? "selectWorkspaceHint" : "noWorkspaces")}

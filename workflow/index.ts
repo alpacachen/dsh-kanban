@@ -10,7 +10,7 @@ import { ensureTaskDirectory, listTaskFiles, taskFilePath, deleteTaskFile } from
 import { createDshExecutor, NATIVE_POLICY, readPersistedSession, withStoppedNativeExecution } from './dsh-adapter.ts'
 import { createWorkflowRunner, PROJECT_POLICY, readArtifactText } from './runner.ts'
 import { createWorkflowScheduler, type ScheduledOccurrence } from './schedule.ts'
-import { mountWorkflowReviewApi, validateWorkflowCommand } from './review-api.ts'
+import { desktopPeerVerifier, mountWorkflowReviewApi, validateWorkflowCommand } from './review-api.ts'
 import { mountWorkflowManagementTools } from './management-tools.ts'
 import { PROCESS_POLICY, readProcessIdentity, confirmStoppedExecution } from './recovery.ts'
 
@@ -344,7 +344,8 @@ export async function apply(ctx) {
     scheduler = createWorkflowScheduler({ store, createTask: core.createTask,
       onError: error => console.warn('Workflow schedule:', error?.code ?? 'WF_INTERNAL') })
     await runner.start()
-    apiFiber = mountWorkflowReviewApi(ctx, core, protocol)
+    apiFiber = mountWorkflowReviewApi(ctx, core, protocol,
+      ctx.profileContext.name === 'desktop' ? desktopPeerVerifier(runtimeRequire) : undefined)
     await apiFiber
     removeTools = mountWorkflowManagementTools(ctx, core)
     scheduler.start()

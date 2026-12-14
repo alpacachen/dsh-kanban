@@ -2,7 +2,7 @@ import * as React from "react"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { createPortal } from "react-dom"
-import { useModalLayer } from "@deepseek-ai/dsh-client-ui-primitives"
+import { useModalLayer } from "@deepseek-ai/dsh-client-ui-primitives/client"
 import { X } from "lucide-react"
 
 const WIDTH_KEY = "dsh-kanban:card-drawer-width"

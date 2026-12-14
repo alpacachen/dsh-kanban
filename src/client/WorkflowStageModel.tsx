@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react"
 import type {} from "@deepseek-ai/dsh-client-ui-model-selection/client"
-import type { ModelCatalog } from "@deepseek-ai/dsh-api-session-controller/types"
+import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client"
+import type { ModelCatalog } from "@deepseek-ai/dsh-api-settings-controller/types"
 import { createSnapshotStore } from "@deepseek-ai/dsh-client-store"
 import { ModelSelect } from "@deepseek-ai/dsh-client-ui-model-selection/src/client/ModelSelect"
 import type { ModelDirectoryState } from "@deepseek-ai/dsh-client-ui-model-selection/src/client/directory"
@@ -9,7 +10,9 @@ import { resolveText, useT } from "./lib/i18n"
 
 const hostDefault = { provider: "workflow-host-default", model: "default" }
 
-export function WorkflowStageModel({ selection, loadModels, disabled, onChange }: {
+export type ModelRuntime = Pick<PropsRuntime<"main">, "useMobile" | "useDocumentPortal">
+
+export function WorkflowStageModel({ selection, loadModels, disabled, onChange, useMobile, useDocumentPortal }: ModelRuntime & {
   selection?: ModelSelection; loadModels?: () => Promise<ModelCatalog>; disabled: boolean
   onChange: (selection?: ModelSelection) => Promise<void>
 }) {
@@ -28,7 +31,7 @@ export function WorkflowStageModel({ selection, loadModels, disabled, onChange }
     return () => { alive = false }
   }, [directory, loadModels, t])
   useEffect(load, [load])
-  return <div className="workflow-model-trigger"><ModelSelect locked={disabled} available directory={directory} load={load}
+  return <div className="workflow-model-trigger"><ModelSelect useMobile={useMobile} useDocumentPortal={useDocumentPortal} locked={disabled} available directory={directory} load={load}
     select={async next => {
       directory.update(state => { state.pending = next; state.status = "selecting" })
       try {
