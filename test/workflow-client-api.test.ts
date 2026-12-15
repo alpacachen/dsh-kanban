@@ -110,7 +110,7 @@ describe("Workflow shared Gateway transport", () => {
     await expect(pending).rejects.toMatchObject({ name: "AbortError" })
   })
 
-  // Runs the real installed 0.3.0-rc.1 Connection + Gateway in a fresh Cordis root.
+  // Runs the real installed 0.3.0-rc.2 Connection + Gateway in a fresh Cordis root.
   // Uses a synthetic Web login and an ephemeral Desktop credential. No personal profile,
   // HTTP listener, live browser, or live workflow state is used or accessed.
   it.skipIf(!process.env.DSH_INSTALL_DIR || !process.env.DSH_NODE_EXECUTABLE)(
